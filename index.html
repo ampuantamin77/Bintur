@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#123b42"><title>Bintur Tin Kosong — Kampong Bolkiah B</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#123b42;color:#fff;touch-action:none}
+#game{position:relative;width:100%;height:100%;overflow:hidden;background:#314b42}
+#map{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 52%;filter:saturate(.92) brightness(.9)}
+#shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,20,23,.58),transparent 24%,transparent 70%,rgba(5,20,23,.6));pointer-events:none}
+header{position:absolute;z-index:3;top:env(safe-area-inset-top,10px);left:12px;right:12px;display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.brand{background:#092b31d9;border:1px solid #ffffff35;border-radius:16px;padding:10px 13px;box-shadow:0 5px 20px #0003}.brand b{display:block;font-size:17px;letter-spacing:.2px}.brand small{opacity:.8;font-size:11px}.score{background:#f4fbf8;color:#123b42;border-radius:14px;padding:8px 13px;text-align:center;min-width:74px;box-shadow:0 5px 20px #0003}.score small{display:block;font-size:10px;font-weight:800;letter-spacing:1px}.score strong{font-size:22px}
+#targets{position:absolute;inset:0;pointer-events:none}.target{position:absolute;width:42px;height:42px;border:3px solid #ffe16a;border-radius:50%;box-shadow:0 0 0 6px #ffe16a35,0 0 18px #ffdf57aa;transform:translate(-50%,-50%);animation:pulse 1.5s infinite}.target:after{content:'';position:absolute;inset:11px;background:#ffe16a;border-radius:50%}@keyframes pulse{50%{transform:translate(-50%,-50%) scale(1.12)}}
+canvas{position:absolute;inset:0;width:100%;height:100%;z-index:2}
+#bottom{position:absolute;z-index:4;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));background:#082d33eF;border:1px solid #ffffff35;border-radius:20px;padding:12px 14px;box-shadow:0 8px 28px #0005;backdrop-filter:blur(8px)}
+#instruction{font-size:13px;line-height:1.35;color:#e7f5f1;margin:0 0 10px}.actions{display:flex;gap:8px;align-items:center}.actions button{border:0;border-radius:12px;padding:10px 13px;font-weight:800;font-size:13px;background:#f4fbf8;color:#123b42}.actions button.primary{background:#f6d45c;flex:1}.actions button:active{transform:scale(.98)}#hint{font-size:11px;color:#b8d3ce;margin-left:auto}
+#toast{position:absolute;z-index:5;top:45%;left:50%;transform:translate(-50%,-50%);background:#082d33eF;padding:12px 18px;border-radius:14px;font-weight:800;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}#toast.show{opacity:1}
+@media(min-width:700px){#game{max-width:480px;margin:auto;border-left:2px solid #ffffff22;border-right:2px solid #ffffff22}body{background:#071e22}}
+</style></head>
+<body><main id="game">
+<img id="map" src="map-kampong-bolkiah-b.jpg" alt="Peta satelit Kampong Bolkiah B">
+<div id="shade"></div>
+<header><div class="brand"><b>🥫 Bintur Tin Kosong</b><small>Kampong Bolkiah B · Ayer</small></div><div class="score"><small>MARKAH</small><strong id="score">0</strong></div></header>
+<div id="targets"><i class="target" style="left:18%;top:47%"></i><i class="target" style="left:76%;top:39%"></i><i class="target" style="left:31%;top:70%"></i><i class="target" style="left:84%;top:77%"></i></div>
+<canvas id="canvas"></canvas><div id="toast"></div>
+<section id="bottom"><p id="instruction">Tarik tin dari bawah ke arah sasaran kuning, kemudian lepaskan untuk membintur!</p><div class="actions"><button class="primary" id="start">MULA MAIN</button><button id="reset">Reset</button><span id="hint">Tarik & lepaskan</span></div></section>
+</main>
+<script>
+(()=>{
+const game=document.getElementById('game'),canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d');
+const scoreEl=document.getElementById('score'),toast=document.getElementById('toast'),startBtn=document.getElementById('start');
+let W=0,H=0,score=0,playing=false,drag=null,can=null,raf=0,toastTimer=0,targets=[];
+function resize(){const r=game.getBoundingClientRect();W=r.width;H=r.height;canvas.width=Math.round(W*devicePixelRatio);canvas.height=Math.round(H*devicePixelRatio);ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);targets=[{x:W*.18,y:H*.47},{x:W*.76,y:H*.39},{x:W*.31,y:H*.70},{x:W*.84,y:H*.77}];draw()}
+function origin(){return{x:W*.5,y:H*.83}}
+function say(t){toast.textContent=t;toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),1200)}
+function draw(){ctx.clearRect(0,0,W,H);targets.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,16,0,Math.PI*2);ctx.strokeStyle='rgba(255,225,106,.6)';ctx.lineWidth=2;ctx.stroke()});
+ const o=origin(); if(drag){ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(drag.x,drag.y);ctx.strokeStyle='#fff4b0';ctx.lineWidth=3;ctx.setLineDash([7,6]);ctx.stroke();ctx.setLineDash([]);drawCan(o.x,o.y,0)}
+ if(can)drawCan(can.x,can.y,can.rot||0);
+}
+function drawCan(x,y,a){ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.fillStyle='#d8e1df';ctx.strokeStyle='#344b4b';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(-10,-15,20,30,5);ctx.fill();ctx.stroke();ctx.fillStyle='#819b99';ctx.fillRect(-8,-9,16,4);ctx.fillStyle='#f5d45c';ctx.fillRect(-8,1,16,5);ctx.beginPath();ctx.ellipse(0,-14,8,2.5,0,0,Math.PI*2);ctx.fillStyle='#eef4f1';ctx.fill();ctx.stroke();ctx.restore()}
+function pointer(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+canvas.addEventListener('pointerdown',e=>{if(!playing||can)return;const p=pointer(e);drag=p;canvas.setPointerCapture(e.pointerId);draw()});
+canvas.addEventListener('pointermove',e=>{if(drag){drag=pointer(e);draw()}});
+canvas.addEventListener('pointerup',e=>{if(!drag)return;const o=origin(),p=pointer(e);let vx=(o.x-p.x)*.105,vy=(o.y-p.y)*.105;if(Math.hypot(vx,vy)<2){drag=null;draw();return}const mag=Math.hypot(vx,vy),scale=Math.min(1.45,Math.max(.65,mag/11));can={x:o.x,y:o.y,vx:vx*scale,vy:vy*scale,rot:0};drag=null;animate();});
+function animate(){cancelAnimationFrame(raf);function step(){if(!can)return;can.x+=can.vx;can.y+=can.vy;can.vy+=.19;can.rot+=.12;draw();if(can.y>H*.9||can.x<-30||can.x>W+30||can.y<-30){finish();return}if(can.y<H*.12){finish();return}raf=requestAnimationFrame(step)}step()}
+function finish(){if(!can)return;let hit=-1,best=999;targets.forEach((t,i)=>{const d=Math.hypot(can.x-t.x,can.y-t.y);if(d<best){best=d;hit=i}});if(best<34){score+=10;scoreEl.textContent=score;say('Padu! +10 markah 🥳')}else say('Tin jatuh ke ayer! Cuba lagi');can=null;draw()}
+startBtn.addEventListener('click',()=>{playing=true;startBtn.textContent='MAIN LAGI';document.getElementById('instruction').textContent='Tarik ke belakang untuk aim. Lepaskan untuk melontar tin ke sasaran kuning.';say('Ready? Bintur!')});
+document.getElementById('reset').addEventListener('click',()=>{score=0;scoreEl.textContent='0';can=null;drag=null;playing=true;startBtn.textContent='MAIN LAGI';draw();say('Markah direset')});
+window.addEventListener('resize',resize);resize();
+})();
+</script></body></html>
