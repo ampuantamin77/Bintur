@@ -1,0 +1,2 @@
+# Bintur
+Game membintur kutin
